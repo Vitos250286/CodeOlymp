@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Олимпиадная Платформа</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        bg: '#0f172a',     // Slate 900
+                        panel: '#1e293b',  // Slate 800
+                        border: '#334155', // Slate 700
+                        accent: '#3b82f6', // Blue 500
+                    },
+                    fontFamily: {
+                        mono: ['JetBrains Mono', 'monospace'],
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Fonts & Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Ace Editor -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.4.12/ace.js"></script>
+    
+    <!-- Pyodide (Python in Browser) -->
+    <script src="https://cdn.jsdelivr.net/pyodide/v0.25.0/full/pyodide.js"></script>
+    
+    <!-- Markdown Renderer -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    
+    <!-- Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        body { background-color: #0f172a; color: #e2e8f0; font-family: 'Inter', sans-serif; overflow: hidden; }
+        
+        /* Markdown Styles for Problem Description */
+        .prose h1 { font-size: 1.4rem; font-weight: 700; color: #fff; margin-bottom: 0.75rem; border-bottom: 1px solid #334155; padding-bottom: 0.5rem; }
+        .prose h2 { font-size: 0.85rem; font-weight: 700; color: #94a3b8; margin-top: 1.5rem; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em; }
+        .prose p { margin-bottom: 1rem; line-height: 1.6; color: #cbd5e1; font-size: 0.95rem; }
+        .prose code { background: #334155; padding: 2px 5px; border-radius: 4px; font-family: 'JetBrains Mono', monospace; font-size: 0.9em; color: #e2e8f0; }
+        .prose pre { background: #1e293b; padding: 1rem; border-radius: 0.5rem; overflow-x: auto; margin-bottom: 1rem; border: 1px solid #334155; }
+        
+        /* Table Styles for Examples */
+        .example-table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; font-family: 'JetBrains Mono', monospace; font-size: 0.9rem; }
+        .example-table th { text-align: left; padding: 8px 12px; border: 1px solid #475569; background: #1e293b; color: #94a3b8; width: 50%; font-size: 0.8rem; text-transform: lowercase; }
+        .example-table td { padding: 12px; border: 1px solid #475569; vertical-align: top; white-space: pre-wrap; background: #0f172a; color: #f8fafc; }
+
+        /* Scrollbars */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+        .loader { border: 2px solid transparent; border-top-color: currentColor; border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="h-screen flex flex-col relative">
+
+    <!-- LOGIN SCREEN -->
+    <div id="login-screen" class="fixed inset-0 z-50 bg-[#0f172a] flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-panel border border-border p-8 rounded-2xl max-w-md w-full shadow-2xl text-center">
+            <div class="w-20 h-20 bg-blue-600/10 text-blue-500 rounded-full flex items-center justify-center mx-auto mb-6">
+                <i data-lucide="terminal-square" class="w-10 h-10"></i>
+            </div>
+            <h1 class="text-2xl font-bold text-white mb-2">Тренировка: Арифметика</h1>
+            <p class="text-slate-400 mb-8 text-sm">Введите ваше имя для начала сеанса решения алгоритмических задач.</p>
+            
+            <input type="text" id="username-input" placeholder="Имя Фамилия" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-3 text-white focus:ring-2 focus:ring-blue-500 outline-none transition mb-4">
+            
+            <button onclick="login()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-lg transition flex items-center justify-center gap-2 shadow-lg shadow-blue-900/50">
+                Войти в систему <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- MAIN APP -->
+    
+    <header class="h-14 bg-panel border-b border-border flex items-center justify-between px-4 shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="font-bold text-lg text-white tracking-tight flex items-center gap-2">
+                <i data-lucide="code-2" class="text-blue-500 w-5 h-5"></i>
+                Code<span class="text-blue-500">Olymp</span>
+            </div>
+            <div class="h-4 w-px bg-border mx-2"></div>
+            <div class="text-sm text-slate-400 font-medium" id="contest-title">Базовая арифметика</div>
+        </div>
+        <div class="flex items-center gap-4">
+            <div class="text-sm text-slate-300 flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-md border border-slate-700">
+                <i data-lucide="user" class="w-4 h-4 text-blue-400"></i>
+                <span id="user-display" class="font-medium">Гость</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 flex overflow-hidden">
+        
+        <!-- Sidebar -->
+        <div class="w-72 bg-slate-900 border-r border-border flex flex-col shrink-0">
+            <div class="p-4 border-b border-border bg-panel/50">
+                <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-2">
+                    <i data-lucide="list-todo" class="w-4 h-4"></i> Задачи
+                </h3>
+                <div class="mt-2 text-xs text-slate-500" id="progress-text">Решено: 0 / 22</div>
+                <div class="w-full bg-slate-800 rounded-full h-1.5 mt-2">
+                    <div id="progress-bar" class="bg-green-500 h-1.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+            <div class="flex-1 overflow-y-auto p-2 space-y-1 custom-scrollbar" id="task-list">
+                <!-- JS Populated -->
+            </div>
+        </div>
+
+        <!-- Description -->
+        <div class="flex-1 bg-[#0f172a] overflow-y-auto custom-scrollbar border-r border-border min-w-[300px]" style="flex: 4;">
+            <div class="p-8 max-w-3xl mx-auto">
+                <div class="flex items-center gap-6 text-xs text-slate-400 mb-6 font-mono border-b border-border pb-4 bg-slate-800/30 p-3 rounded-lg border border-slate-800">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="clock" class="w-4 h-4 text-blue-400"></i> 
+                        <span id="time-limit">1 сек.</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="cpu" class="w-4 h-4 text-blue-400"></i> 
+                        <span id="memory-limit">64 Мб</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="file-text" class="w-4 h-4 text-blue-400"></i> 
+                        <span>Ввод/Вывод: стандартный</span>
+                    </div>
+                </div>
+
+                <div id="problem-content" class="prose max-w-none"></div>
+            </div>
+        </div>
+
+        <!-- Editor -->
+        <div class="flex flex-col bg-slate-900 min-w-[400px]" style="flex: 5;">
+            <div class="h-10 bg-panel border-b border-border flex items-center justify-between px-3">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="file-code-2" class="w-4 h-4 text-yellow-500"></i>
+                    <span class="text-sm font-medium text-slate-300">solution.py</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <div id="status-indicator" class="flex items-center gap-2 px-2 py-1 rounded text-xs font-medium text-yellow-500 bg-yellow-500/10">
+                        <div class="loader w-3 h-3"></div> Инициализация Python...
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex-1 relative">
+                <div id="editor" class="absolute inset-0"></div>
+            </div>
+
+            <!-- I/O Panel -->
+            <div class="h-[40%] bg-slate-950 border-t border-border flex flex-col shadow-[0_-4px_20px_rgba(0,0,0,0.3)] z-10">
+                <div class="flex items-center justify-between p-2 bg-panel border-b border-border">
+                    <div class="text-xs text-slate-400 font-bold px-2 flex items-center gap-2">
+                        <i data-lucide="terminal" class="w-4 h-4"></i> КОНСОЛЬ
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="runCode()" id="run-btn" disabled class="px-4 py-1.5 rounded-md text-sm font-medium bg-slate-700 text-white hover:bg-slate-600 transition flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+                            <i data-lucide="play" class="w-4 h-4"></i> Запустить
+                        </button>
+                        <button onclick="submitSolution()" id="submit-btn" disabled class="px-5 py-1.5 rounded-md text-sm font-medium bg-blue-600 text-white hover:bg-blue-500 transition flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-blue-900/30">
+                            <i data-lucide="send" class="w-4 h-4"></i> Сдать задачу
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex-1 flex overflow-hidden">
+                    <div class="w-1/2 border-r border-border flex flex-col p-3 bg-[#0a0f18]">
+                        <label class="text-[10px] uppercase text-slate-500 font-bold mb-2 flex items-center justify-between">
+                            <span>Входные данные (stdin)</span>
+                            <button onclick="copyToStdin()" class="hover:text-white transition" title="Вставить из примера"><i data-lucide="copy-plus" class="w-3 h-3"></i></button>
+                        </label>
+                        <textarea id="stdin" class="flex-1 bg-transparent resize-none border-none outline-none text-slate-300 font-mono text-sm placeholder-slate-700 custom-scrollbar" placeholder="Введите данные для тестирования..."></textarea>
+                    </div>
+                    <div class="w-1/2 flex flex-col p-3 relative bg-[#0a0f18]">
+                        <label class="text-[10px] uppercase text-slate-500 font-bold mb-2 block">Вывод программы (stdout)</label>
+                        <pre id="stdout" class="flex-1 overflow-auto custom-scrollbar font-mono text-sm text-slate-300 whitespace-pre-wrap"></pre>
+                        
+                        <!-- Verdict Overlay -->
+                        <div id="verdict-overlay" class="absolute inset-0 bg-slate-900/95 hidden flex flex-col items-center justify-center text-center p-6 backdrop-blur-sm z-20">
+                            <div id="verdict-icon" class="mb-4"></div>
+                            <div id="verdict-title" class="font-bold text-2xl mb-2"></div>
+                            <div id="verdict-details" class="text-slate-400 text-sm max-w-md whitespace-pre-wrap font-mono bg-slate-800/50 p-3 rounded border border-slate-700"></div>
+                            <button onclick="closeVerdict()" class="mt-6 px-6 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-md text-sm transition font-medium">Закрыть</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+<script>
+    // --- ЗАДАЧИ И ТЕСТЫ (22 задачи) ---
+    const MOCK_STACK = {
+        title: "Базовые алгоритмы",
+        tasks: [
+            {
+                id: "t_2936",
+                title: "№2936. Гипотенуза",
+                time_limit: 1, memory_limit: 64,
+                markdown: `
+# Задача №2936. Гипотенуза
+Дано два числа \`a\` и \`b\`. Найдите гипотенузу треугольника с заданными катетами.
+
+## Входные данные
+В двух строках вводятся два числа (числа целые, положительные, не превышают 1000).
+
+## Выходные данные
+Выведите ответ на задачу.
+`,
+                samples: [{ in: "3\n4", out: "5.0" }],
+                tests: [ { in: "5\n12", out: "13.0" }, { in: "8\n15", out: "17.0" }, { in: "7\n24", out: "25.0" } ]
+            },
+            {
+                id: "t_2937",
+                title: "№2937. Следующее и предыдущее",
+                time_limit: 1, memory_limit: 64,
+                markdown: `
+# Задача №2937. Следующее и предыдущее
+Напишите программу, которая считывает целое число и выводит текст, аналогичный приведенному в примере. Пробелы, знаки препинания, заглавные и строчные буквы важны!
+
+## Входные данные
+Вводится целое число, по модулю не превосходящее 10000.
+
+## Выходные данные
+Выведите сначала фразу "The next number for the number ", затем введенное число, затем слово " is ", окруженное пробелами, затем формулу для следующего за введенным числа, наконец, знак точки без пробела. Аналогично в следующей строке для предыдущего числа.
+`,
+                samples: [{ in: "179", out: "The next number for the number 179 is 180.\nThe previous number for the number 179 is 178." }],
+                tests: [ { in: "0", out: "The next number for the number 0 is 1.\nThe previous number for the number 0 is -1." }, { in: "-10", out: "The next number for the number -10 is -9.\nThe previous number for the number -10 is -11." } ]
+            },
+            {
+                id: "t_2938",
+                title: "№2938. Дележ яблок - 1",
+                time_limit: 1, memory_limit: 64,
+                markdown: `
+# Задача №2938. Дележ яблок - 1
+\`N\` школьников делят \`K\` яблок поровну, неделящийся остаток остается в корзинке. Сколько яблок достанется каждому школьнику?
+
+## Входные данные
+Программа получает на вход числа \`N\` и \`K\`.
+
+## Выходные данные
+Программа должна вывести искомое количество яблок.
+`,
+                samples: [{ in: "3\n14", out: "4" }],
+                tests: [ { in: "10\n100", out: "10" }, { in: "5\n2", out: "0" }, { in: "1\n99", out: "99" } ]
+            },
+            {
+                id: "t_2939",
+                title: "№2939. Дележ яблок - 2",
+                time_limit: 1, memory_limit: 64,
+                markdown: `
+# Задача №2939. Дележ яблок - 2
+\`N\` школьников делят \`K\` яблок поровну, неделящийся остаток остается в корзинке. Сколько яблок останется в корзинке?
+
+## Входные данные
+Программа получает на вход числа \`N\` и \`K\`.
+
+## Выходные данные
+Программа должна вывести искомое количество яблок.
+`,
+                samples: [{ in: "3\n14", out: "2" }],
+                tests: [ { in: "10\n100", out: "0" }, { in: "5\n2", out: "2" }, { in: "7\n20", out: "6" } ]
+            },
+            {
+                id: "t_2940",
+                title: "№2940. МКАД",
+                time_limit: 1, memory_limit: 64,
+                markdown: `
+# Задача №2940. МКАД
+Длина Московской кольцевой автомобильной дороги — 109 километров. Байкер Вася стартует с нулевого километра МКАД и едет со скоростью \`v\` километров в час. На какой отметке он остановится через \`t\` часов?
+
+## Входные данные
+Программа получает на вход значения \`v\` и \`t\`. Если \`v > 0\`, то Вася движется в положительном направлении по МКАД, если же значение \`v < 0\`, то в отрицательном.
+
+## Выходные данные
+Программа должна вывести целое число от 0 до 108 — номер отметки, на которой остановится Вася.
+`,
+                samples: [ { in: "60\n2", out: "11" }, { in: "-1\n1", out: "108" } ],
+                tests: [ { in: "0\n10", out: "0" }, { in: "109\n2", out: "0" }, { in: "-109\n3", out: "0" }, { in: "-60\n2", out: "98" } ]
+            },
+            {
+                id: "t_2941",
+                title: "№2941. Последняя цифра",
+                time_limit: 1, memory_limit: 64,
+                markdown: `
+# Задача №2941. Последняя цифра
+Дано натуральное число. Выведите его последнюю цифру.
+
+## Входные данные
+Вводится натуральное число.
+
+## Выходные данные
+Выведите ответ на задачу.
+`,
+                samples: [{ in: "179", out: "9" }],
+                tests: [ { in: "10", out: "0" }, { in: "5", out: "5" }, { in: "12345678", out: "8" } ]
+            },
+            {
+                id: "t_2942",
+                title: "№2942. Число десятков двузначного числа",
+                time_limit: 1, memory_limit: 64,
+                markdown: `
+# Задача №2942. Число десятков двузначного числа
+Дано двузначное число. Найдите число десятков в нем.
+
+## Входные данные
+Вводится двузначное число.
+
+## Выходные данные
+Выведите ответ на задачу.
+`,
+                samples: [{ in: "42", out: "4" }],
+                tests: [ { in: "99", out: "9" }, { in: "10", out: "1" }, { in: "55", out: "5" } ]
+            },
+            {
+                id: "t_2943",
+                title: "№2943. Число десятков",
+                time_limit: 1, memory_limit: 64,
+                markdown: `
+# Задача №2943. Число десятков
+Дано неотрицательное целое число. Найдите число десятков в его десятичной записи (то есть вторую справа цифру его десятичной записи).
+
+## Входные данные
+Вводится неотрицательное целое число.
+
+## Выходные данные
+Выведите ответ на задачу.
+`,
+                samples: [{ in: "179", out: "7" }],
+                tests: [ { in: "9", out: "0" }, { in: "100", out: "0" }, { in: "123456", out: "5" } ]
+            },
+            {
+                id: "t_2944",
+                title: "№2944. Сумма цифр",
+                time_limit: 1, memory_limit: 64,
+                markdown: `
+# Задача №2944. Сумма цифр
+Дано трехзначное число. Найдите сумму его цифр.
+
+## Входные данные
+Вводится трехзначное число.
+
+## Выходные данные
+Выведите ответ на задачу.
+`,
+                samples: [{ in: "179", out: "17" }],
+                tests: [ { in: "100", out: "1" }, { in: "999", out: "27" }, { in: "505", out: "10" } ]
+            },
+            {
+                id: "t_2945",
+                title: "№2945. Следующее четное",
+                time_limit: 1, memory_limit: 64,
+                markdown: `
+# Задача №2945. Следующее четное
+Дано целое число \`n\`. Выведите следующее за ним четное число. При решении этой задачи нельзя использовать условную инструкцию if и циклы.
+
+## Входные данные
+Вводится натуральное число.
+
+## Выходные данные
+Выведите ответ на задачу.
+`,
+                samples: [ { in: "7", out: "8" }, { in: "8", out: "10" } ],
+                tests: [ { in: "1", out: "2" }, { in: "100", out: "102" }, { in: "123", out: "124" } ]
+            },
+            {
+                id: "t_2947",
+                title: "№2947. Электронные часы - 1",
+                time_limit: 1, memory_limit: 64,
+                markdown: `
+# Задача №2947. Электронные часы - 1
+Дано число \`n\`. С начала суток прошло \`n\` минут. Определите, сколько часов и минут будут показывать электронные часы в этот момент. Программа должна вывести два числа: количество часов (от 0 до 23) и количество минут (от 0 до 59). Учтите, что число \`n\` может быть больше, чем количество минут в сутках.
+
+## Входные данные
+Вводится целое число \`n\`.
+
+## Выходные данные
+Выведите ответ на задачу.
+`,
+                samples: [ { in: "150", out: "2 30" }, { in: "1441", out: "0 1" } ],
+                tests: [ { in: "0", out: "0 0" }, { in: "1440", out: "0 0" }, { in: "2882", out: "0 2" } ]
+            },
+            {
+                id: "t_2948",
+                title: "№2948. Электронные часы - 2",
+                time_limit: 1, memory_limit: 64,
+                markdown: `
+# Задача №2948. Электронные часы - 2
+Электронные часы показывают время в формате \`h:mm:ss\`, то есть сначала записывается количество часов, потом обязательно двузначное количество минут, затем обязательно двузначное количество секунд. Количество минут и секунд при необходимости дополняются до двузначного числа нулями.
+
+С начала суток прошло \`n\` секунд. Выведите, что покажут часы.
+
+## Входные данные
+Вводится целое число \`n\`.
+
+## Выходные данные
+Выведите ответ на задачу, соблюдая требуемый формат.
+`,
+                samples: [ { in: "3602", out: "1:00:02" }, { in: "129700", out: "12:01:40" } ],
+                tests: [ { in: "0", out: "0:00:00" }, { in: "86399", out: "23:59:59" }, { in: "3661", out: "1:01:01" } ]
+            },
+            {
+                id: "t_2949",
+                title: "№2949. Обмен значений",
+                time_limit: 1, memory_limit: 64,
+                markdown: `
+# Задача №2949. Обмен значений
+Напишите программу, которая считывает значения двух целочисленных переменных \`a\` и \`b\`, затем меняет их значения местами (то есть в переменной \`a\` должно быть записано то, что раньше хранилось в \`b\`, а в переменной \`b\` записано то, что раньше хранилось в \`a\`). Затем выведите значения переменных.
+
+## Входные данные
+Вводятся целые числа \`a\` и \`b\`.
+
+## Выходные данные
+Выведите ответ на задачу.
+`,
+                samples: [{ in: "8\n5", out: "5 8" }],
+                tests: [ { in: "100\n-50", out: "-50 100" }, { in: "0\n0", out: "0 0" } ]
+            },
+            {
+                id: "t_2950",
+                title: "№2950. Конец уроков",
+                time_limit: 1, memory_limit: 64,
+                markdown: `
+# Задача №2950. Конец уроков
+В некоторой школе занятия начинаются в 9:00. Продолжительность урока — 45 минут, после 1-го, 3-го, 5-го и т.д. уроков перемена 5 минут, а после 2-го, 4-го, 6-го и т.д. — 15 минут. Определите, когда заканчивается указанный урок.
+
+## Входные данные
+Дан номер урока (число от 1 до 10).
+
+## Выходные данные
+Выведите два целых числа: время окончания урока в часах и минутах. При решении этой задачи нельзя пользоваться циклами и условными инструкциями.
+`,
+                samples: [ { in: "3", out: "11 35" }, { in: "2", out: "10 35" } ],
+                tests: [ { in: "1", out: "9 45" }, { in: "10", out: "17 5" }, { in: "4", out: "12 25" } ]
+            },
+            {
+                id: "t_2951",
+                title: "№2951. Стоимость покупки",
+                time_limit: 1, memory_limit: 64,
+                markdown: `
+# Задача №2951. Стоимость покупки
+Пирожок в столовой стоит \`a\` рублей и \`b\` копеек. Определите, сколько рублей и копеек нужно заплатить за \`n\` пирожков.
+
+## Входные данные
+Программа получает на вход три числа: \`a\`, \`b\`, \`n\`.
+
+## Выходные данные
+Программа должна вывести два числа: стоимость покупки в рублях и копейках.
+`,
+                samples: [ { in: "10\n15\n2", out: "20 30" }, { in: "2\n50\n4", out: "10 0" } ],
+                tests: [ { in: "0\n0\n10", out: "0 0" }, { in: "1\n99\n2", out: "3 98" }, { in: "0\n50\n3", out: "1 50" } ]
+            },
+            {
+                id: "t_2952",
+                title: "№2952. Разность времен",
+                time_limit: 1, memory_limit: 64,
+                markdown: `
+# Задача №2952. Разность времен
+Даны значения двух моментов времени, принадлежащих одним и тем же суткам: часы, минуты и секунды для каждого из моментов времени. Известно, что второй момент времени наступил не раньше первого. Определите, сколько секунд прошло между двумя моментами времени.
+
+## Входные данные
+Программа на вход получает три целых числа — часы, минуты, секунды, задающие первый момент времени и три целых числа, задающих второй момент времени.
+
+## Выходные данные
+Выведите число секунд между этими моментами времени.
+`,
+                samples: [ { in: "1\n1\n1\n2\n2\n2", out: "3661" }, { in: "1\n2\n30\n1\n3\n20", out: "50" } ],
+                tests: [ { in: "0\n0\n0\n0\n0\n1", out: "1" }, { in: "10\n0\n0\n11\n0\n0", out: "3600" }, { in: "23\n59\n59\n23\n59\n59", out: "0" } ]
+            },
+            {
+                id: "t_2953",
+                title: "№2953. Автопробег",
+                time_limit: 1, memory_limit: 64,
+                markdown: `
+# Задача №2953. Автопробег
+За день машина проезжает \`n\` километров. Сколько дней нужно, чтобы проехать маршрут длиной \`m\` километров?
+
+При решении этой задачи нельзя пользоваться условной инструкцией if и циклами.
+
+## Входные данные
+Программа получает на вход натуральные числа \`n\` и \`m\`, не превосходящие 10000.
+
+## Выходные данные
+Выведите ответ на задачу.
+`,
+                samples: [ { in: "700\n750", out: "2" }, { in: "700\n2100", out: "3" } ],
+                tests: [ { in: "10\n11", out: "2" }, { in: "10\n10", out: "1" }, { in: "100\n1", out: "1" } ]
+            },
+            {
+                id: "t_2954",
+                title: "№2954. Дележ яблок - 3",
+                time_limit: 1, memory_limit: 64,
+                markdown: `
+# Задача №2954. Дележ яблок - 3
+\`n\` школьников делят \`k\` яблок "поровну", то есть так, чтобы количество яблок, доставшихся любым двум школьникам, отличалось бы не более, чем на 1.
+
+## Входные данные
+Программа получает на вход числа \`n\` и \`k\`.
+
+## Выходные данные
+Программа должна вывести количество школьников, которым достанется яблок меньше, чем некоторым из их товарищей.
+При решении этой задачи нельзя пользоваться условной инструкцией if и циклами.
+`,
+                samples: [ { in: "7\n30", out: "5" }, { in: "7\n28", out: "0" } ],
+                tests: [ { in: "10\n101", out: "9" }, { in: "5\n5", out: "0" }, { in: "3\n5", out: "1" } ]
+            },
+            {
+                id: "t_2955",
+                title: "№2955. Улитка",
+                time_limit: 1, memory_limit: 64,
+                markdown: `
+# Задача №2955. Улитка
+Улитка ползёт по вертикальному шесту высотой \`h\` метров, поднимаясь за день на \`a\` метров, а за ночь спускаясь на \`b\` метров. На какой день улитка доползёт до вершины шеста?
+
+## Входные данные
+Программа получает на вход натуральные числа \`h, a, b\`. Гарантируется, что \`a > b\`.
+
+## Выходные данные
+Программа должна вывести одно натуральное число. При решении нельзя пользоваться условной инструкцией if и циклами.
+`,
+                samples: [ { in: "10\n3\n2", out: "8" }, { in: "20\n7\n3", out: "5" } ],
+                tests: [ { in: "10\n10\n1", out: "1" }, { in: "10\n9\n8", out: "2" }, { in: "5\n5\n4", out: "1" } ]
+            },
+            {
+                id: "t_2956",
+                title: "№2956. Симметричное число",
+                time_limit: 1, memory_limit: 64,
+                markdown: `
+# Задача №2956. Симметричное число
+Дано четырехзначное число. Определите, является ли его десятичная запись симметричной. Если число симметричное, то выведите 1, иначе выведите любое другое целое число. Число может иметь меньше четырех знаков, тогда нужно считать, что его десятичная запись дополняется слева незначащими нулями.
+
+При решении этой задачи нельзя пользоваться условной инструкцией if и циклами.
+
+## Входные данные
+Вводится четырехзначное число.
+
+## Выходные данные
+Выведите ответ на задачу.
+`,
+                samples: [ { in: "2002", out: "1", check: "exact" }, { in: "2008", out: "37", check: "not_1" } ],
+                tests: [ { in: "0", out: "1", check: "exact" }, { in: "1221", out: "1", check: "exact" }, { in: "1234", out: "1", check: "not_1" } ]
+            },
+            {
+                id: "t_2957",
+                title: "№2957. Проверьте делимость",
+                time_limit: 1, memory_limit: 64,
+                markdown: `
+# Задача №2957. Проверьте делимость
+Даны два натуральных числа \`n\` и \`m\`. Если одно из них делится на другое нацело, выведите 1, иначе выведите любое другое целое число.
+
+При решении этой задачи нельзя пользоваться условной инструкцией if и циклами.
+
+## Входные данные
+Вводятся два натуральных числа \`n\` и \`m\`.
+
+## Выходные данные
+Выведите ответ на задачу.
+`,
+                samples: [ { in: "2\n8", out: "1", check: "exact" }, { in: "8\n2", out: "1", check: "exact" } ],
+                tests: [ { in: "5\n7", out: "1", check: "not_1" }, { in: "10\n10", out: "1", check: "exact" } ]
+            },
+            {
+                id: "t_2958",
+                title: "№2958. Максимум",
+                time_limit: 1, memory_limit: 64,
+                markdown: `
+# Задача №2958. Максимум
+Напишите программу, которая считывает два целых числа \`a\` и \`b\` и выводит наибольшее значение из них. 
+
+При решении задачи можно пользоваться только целочисленными арифметическими операциями \`+, -, *, //, %, =\`. Нельзя пользоваться нелинейными конструкциями: ветвлениями, циклами, функциями вычисления модуля, извлечения квадратного корня. **Использование функции max запрещено!**
+
+## Входные данные
+Вводятся два целых числа \`a\` и \`b\`.
+
+## Выходные данные
+Выведите ответ на задачу.
+`,
+                samples: [ { in: "8\n5", out: "8" }, { in: "5\n8", out: "8" } ],
+                tests: [ { in: "5\n5", out: "5" }, { in: "1\n1000", out: "1000" }, { in: "1000\n1", out: "1000" } ]
+            }
+        ]
+    };
+
+    // --- STATE ---
+    let currentUser = null;
+    let currentTaskIndex = 0;
+    let solvedTasks = new Set();
+    let pyodide = null;
+    let pyodideReady = false;
+
+    // --- UI/AUTH ---
+    function login() {
+        const name = document.getElementById('username-input').value.trim();
+        if (!name) return;
+
+        currentUser = name;
+        localStorage.setItem('codeolymp_last_user', currentUser);
+        
+        // Загружаем прогресс из localStorage
+        const savedProgress = localStorage.getItem('codeolymp_solved_' + currentUser);
+        if (savedProgress) {
+            solvedTasks = new Set(JSON.parse(savedProgress));
+        } else {
+            solvedTasks = new Set();
+        }
+
+        document.getElementById('user-display').textContent = name;
+        document.getElementById('login-screen').style.opacity = '0';
+        setTimeout(() => document.getElementById('login-screen').classList.add('hidden'), 300);
+        
+        renderSidebar();
+        loadTask(0);
+        initPyodide();
+    }
+
+    function renderSidebar() {
+        const list = document.getElementById('task-list');
+        list.innerHTML = '';
+
+        MOCK_STACK.tasks.forEach((task, index) => {
+            const isSolved = solvedTasks.has(task.id);
+            const isActive = index === currentTaskIndex;
+            
+            const btn = document.createElement('button');
+            btn.onclick = () => loadTask(index);
+            
+            let classes = "w-full text-left px-3 py-2.5 rounded-lg flex items-center justify-between group transition-all duration-200 border ";
+            if (isActive) {
+                classes += "bg-blue-600/20 text-blue-400 border-blue-500/50 shadow-[0_0_15px_rgba(59,130,246,0.15)]";
+            } else {
+                classes += "border-transparent text-slate-400 hover:bg-slate-800 hover:text-slate-300";
+            }
+            btn.className = classes;
+            
+            let iconHtml = isSolved 
+                ? '<i data-lucide="check-circle-2" class="w-5 h-5 text-green-500 drop-shadow-[0_0_5px_rgba(34,197,94,0.5)]"></i>' 
+                : '<div class="w-5 h-5 rounded-full border-2 border-slate-600 group-hover:border-slate-400 transition-colors"></div>';
+
+            btn.innerHTML = `
+                <div class="flex items-center gap-3 overflow-hidden">
+                    <span class="text-xs font-mono opacity-50 w-5 text-right">${index + 1}.</span>
+                    <span class="text-sm font-medium truncate">${task.title.split('. ')[1]}</span>
+                </div>
+                ${iconHtml}
+            `;
+            list.appendChild(btn);
+        });
+        
+        // Update Progress
+        document.getElementById('progress-text').textContent = `Решено: ${solvedTasks.size} / ${MOCK_STACK.tasks.length}`;
+        document.getElementById('progress-bar').style.width = `${(solvedTasks.size / MOCK_STACK.tasks.length) * 100}%`;
+        
+        lucide.createIcons();
+    }
+
+    function loadTask(index) {
+        currentTaskIndex = index;
+        const task = MOCK_STACK.tasks[index];
+        
+        // Meta
+        document.getElementById('time-limit').textContent = task.time_limit + " сек.";
+        document.getElementById('memory-limit').textContent = task.memory_limit + " Мб";
+        
+        // Content
+        let htmlContent = marked.parse(task.markdown);
+        if (task.samples && task.samples.length > 0) {
+            let tableRows = task.samples.map(s => `<tr><td>${s.in}</td><td>${s.out}</td></tr>`).join('');
+            htmlContent += `
+                <table class="example-table">
+                    <thead><tr><th>Входные данные</th><th>Выходные данные</th></tr></thead>
+                    <tbody>${tableRows}</tbody>
+                </table>
+            `;
+        }
+        document.getElementById('problem-content').innerHTML = htmlContent;
+        
+        // Default I/O
+        if (task.samples && task.samples.length > 0) {
+            document.getElementById('stdin').value = task.samples[0].in;
+        } else {
+            document.getElementById('stdin').value = '';
+        }
+        document.getElementById('stdout').textContent = '';
+
+        // Загружаем сохраненный код или ставим шаблон
+        const savedCode = localStorage.getItem('codeolymp_code_' + currentUser + '_' + task.id);
+        if (savedCode) {
+            editor.setValue(savedCode, 1);
+        } else {
+            editor.setValue(`# Решение задачи: ${task.title}\n\n`, 1);
+        }
+
+        renderSidebar();
+        closeVerdict();
+    }
+
+    function copyToStdin() {
+        const task = MOCK_STACK.tasks[currentTaskIndex];
+        if (task.samples && task.samples.length > 0) {
+            document.getElementById('stdin').value = task.samples[0].in;
+            // Quick flash effect
+            const ta = document.getElementById('stdin');
+            ta.classList.add('bg-blue-500/10');
+            setTimeout(() => ta.classList.remove('bg-blue-500/10'), 200);
+        }
+    }
+
+    // --- EDITOR ---
+    const editor = ace.edit("editor");
+    editor.setTheme("ace/theme/tomorrow_night_eighties");
+    editor.session.setMode("ace/mode/python");
+    editor.setOptions({
+        fontSize: "15px",
+        fontFamily: "'JetBrains Mono', monospace",
+        showPrintMargin: false,
+        enableBasicAutocompletion: true,
+        enableLiveAutocompletion: true,
+    });
+    editor.container.style.lineHeight = 1.6;
+
+    // Сохраняем код при изменениях
+    editor.session.on('change', function() {
+        if (currentUser && MOCK_STACK.tasks[currentTaskIndex]) {
+            const taskId = MOCK_STACK.tasks[currentTaskIndex].id;
+            localStorage.setItem('codeolymp_code_' + currentUser + '_' + taskId, editor.getValue());
+        }
+    });
+
+    // --- PYODIDE (Python Engine) ---
+    async function initPyodide() {
+        try {
+            pyodide = await loadPyodide();
+            pyodideReady = true;
+            
+            const status = document.getElementById('status-indicator');
+            status.innerHTML = '<div class="w-2 h-2 bg-green-500 rounded-full shadow-[0_0_8px_#22c55e]"></div> Python готов';
+            status.className = 'flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-bold text-green-400 bg-green-500/10 border border-green-500/20';
+            
+            document.getElementById('run-btn').disabled = false;
+            document.getElementById('submit-btn').disabled = false;
+        } catch (err) {
+            console.error("Pyodide error", err);
+            const status = document.getElementById('status-indicator');
+            status.innerHTML = '<div class="w-2 h-2 bg-red-500 rounded-full"></div> Ошибка загрузки';
+            status.classList.add('text-red-400', 'bg-red-500/10');
+        }
+    }
+
+    async function runPython(code, inputData) {
+        if (!pyodideReady) return { output: "", error: "Интерпретатор Python еще не загружен." };
+
+        pyodide.globals.set("input_str", inputData || "");
+        
+        // This wrapper redirects sys.stdin and catches output
+        const wrapper = `
+import sys
+import io
+
+sys.stdin = io.StringIO(input_str)
+sys.stdout = io.StringIO()
+sys.stderr = io.StringIO()
+
+try:
+    exec(${JSON.stringify(code)}, {})
+except Exception as e:
+    import traceback
+    print(traceback.format_exc(), file=sys.stderr)
+
+std_out = sys.stdout.getvalue()
+std_err = sys.stderr.getvalue()
+`;
+        try {
+            await pyodide.runPythonAsync(wrapper);
+            const output = pyodide.globals.get("std_out");
+            const error = pyodide.globals.get("std_err");
+            return { output, error };
+        } catch (e) {
+            return { output: "", error: str(e) };
+        }
+    }
+
+    // --- EXECUTION LOGIC ---
+    async function runCode() {
+        const btn = document.getElementById('run-btn');
+        btn.disabled = true;
+        btn.innerHTML = `<div class="loader w-4 h-4 border-slate-300 border-t-transparent"></div> Выполнение...`;
+        
+        const code = editor.getValue();
+        const input = document.getElementById('stdin').value;
+        const outBox = document.getElementById('stdout');
+        
+        outBox.textContent = "Выполняется...";
+        outBox.classList.remove('text-red-400');
+        
+        const result = await runPython(code, input);
+        
+        if (result.error) {
+            outBox.textContent = result.error;
+            outBox.classList.add('text-red-400');
+        } else {
+            outBox.textContent = result.output || "Программа завершилась без вывода.";
+        }
+
+        btn.disabled = false;
+        btn.innerHTML = `<i data-lucide="play" class="w-4 h-4"></i> Запустить`;
+        lucide.createIcons();
+    }
+
+    async function submitSolution() {
+        const btn = document.getElementById('submit-btn');
+        btn.disabled = true;
+        btn.innerHTML = `<div class="loader w-4 h-4 border-white border-t-transparent"></div> Проверка...`;
+        
+        const code = editor.getValue();
+        const task = MOCK_STACK.tasks[currentTaskIndex];
+        const allTests = [...task.samples, ...task.tests];
+        
+        let passedCount = 0;
+        let failed = false;
+        let failMessage = "";
+        let failedTestIdx = -1;
+
+        // Custom validation logic to normalize spaces/newlines
+        const normalize = (str) => str.trim().replace(/\r\n/g, '\n').replace(/ +/g, ' ');
+
+        for (let i = 0; i < allTests.length; i++) {
+            const test = allTests[i];
+            const result = await runPython(code, test.in);
+            
+            if (result.error) {
+                failed = true;
+                failMessage = `Ошибка времени выполнения (Runtime Error):\n${result.error.split('\n').slice(-2).join('\n')}`;
+                failedTestIdx = i + 1;
+                break;
+            }
+
+            const userOut = normalize(result.output);
+            const expectedOut = normalize(test.out);
+            
+            // Check logic - supports "exact" (default) or "not_1" for special problems
+            const isExact = !test.check || test.check === "exact";
+
+            if (isExact) {
+                if (userOut !== expectedOut) {
+                    failed = true;
+                    if (i < task.samples.length) {
+                        failMessage = `Ожидалось:\n${expectedOut}\n\nПолучено:\n${userOut}`;
+                    } else {
+                        failMessage = `Неверный ответ на скрытом тесте.`;
+                    }
+                    failedTestIdx = i + 1;
+                    break;
+                }
+            } else if (test.check === "not_1") {
+                // Should be any integer OTHER than 1
+                if (userOut === "1" || isNaN(parseInt(userOut, 10))) {
+                    failed = true;
+                    if (i < task.samples.length) {
+                        failMessage = `Ожидалось ЛЮБОЕ число кроме 1.\nПолучено:\n${userOut}`;
+                    } else {
+                        failMessage = `Неверный ответ на скрытом тесте (ожидалось число != 1).`;
+                    }
+                    failedTestIdx = i + 1;
+                    break;
+                }
+            }
+            passedCount++;
+        }
+
+        showVerdict(!failed, passedCount, allTests.length, failedTestIdx, failMessage);
+
+        btn.disabled = false;
+        btn.innerHTML = `<i data-lucide="send" class="w-4 h-4"></i> Сдать задачу`;
+        lucide.createIcons();
+    }
+
+    function showVerdict(isAccepted, passedCount, totalTests, failedTestIdx, failMessage) {
+        const overlay = document.getElementById('verdict-overlay');
+        const icon = document.getElementById('verdict-icon');
+        const title = document.getElementById('verdict-title');
+        const details = document.getElementById('verdict-details');
+        const task = MOCK_STACK.tasks[currentTaskIndex];
+        
+        overlay.classList.remove('hidden');
+
+        if (isAccepted) {
+            solvedTasks.add(task.id);
+            
+            // Сохраняем прогресс локально
+            localStorage.setItem('codeolymp_solved_' + currentUser, JSON.stringify([...solvedTasks]));
+            
+            renderSidebar();
+            
+            icon.innerHTML = '<div class="w-20 h-20 bg-green-500/20 rounded-full flex items-center justify-center animate-bounce"><i data-lucide="check" class="w-12 h-12 text-green-500 drop-shadow-[0_0_10px_rgba(34,197,94,0.8)]"></i></div>';
+            title.textContent = "Полное решение (Accepted)";
+            title.className = "font-bold text-2xl mb-2 text-green-400";
+            details.innerHTML = `Отличная работа!<br>Пройдено тестов: <span class="text-white">${passedCount} / ${totalTests}</span>`;
+            details.className = "text-green-200/80 text-sm max-w-md whitespace-pre-wrap font-mono bg-green-900/30 p-4 rounded-lg border border-green-500/30";
+            
+            // Confetti
+            confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 }, colors: ['#22c55e', '#3b82f6', '#ffffff'] });
+        } else {
+            icon.innerHTML = '<div class="w-20 h-20 bg-red-500/20 rounded-full flex items-center justify-center"><i data-lucide="x" class="w-12 h-12 text-red-500 drop-shadow-[0_0_10px_rgba(239,68,68,0.8)]"></i></div>';
+            title.textContent = "Неверный ответ (Wrong Answer)";
+            title.className = "font-bold text-2xl mb-2 text-red-400";
+            details.innerHTML = `Провален тест: <span class="text-white">#${failedTestIdx}</span>\n\n${failMessage}`;
+            details.className = "text-red-200/80 text-sm max-w-md text-left whitespace-pre-wrap font-mono bg-red-900/30 p-4 rounded-lg border border-red-500/30";
+        }
+        lucide.createIcons();
+    }
+
+    function closeVerdict() {
+        document.getElementById('verdict-overlay').classList.add('hidden');
+    }
+
+    // Init keys
+    const lastUser = localStorage.getItem('codeolymp_last_user');
+    if (lastUser) {
+        document.getElementById('username-input').value = lastUser;
+    }
+    document.getElementById('username-input').addEventListener('keypress', e => { if (e.key === 'Enter') login(); });
+    lucide.createIcons();
+</script>
+</body>
+</html>
